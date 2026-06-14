@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeoFinance — Sistema de Cálculo Financiero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#020608;
+  --bg2:#040c10;
+  --panel:#060f14;
+  --panel2:#091520;
+  --border:#0d2a38;
+  --border2:#1a4a60;
+  --cyan:#00e5ff;
+  --cyan2:#00b8d9;
+  --cyan-dim:rgba(0,229,255,0.12);
+  --cyan-glow:rgba(0,229,255,0.4);
+  --green:#39ff8f;
+  --green-dim:rgba(57,255,143,0.1);
+  --amber:#ffb800;
+  --amber-dim:rgba(255,184,0,0.1);
+  --red:#ff4466;
+  --text:#e0f4ff;
+  --text-muted:#4a7a8a;
+  --font-display:'Orbitron',monospace;
+  --font-body:'Rajdhani',sans-serif;
+}
+
+html{scroll-behavior:smooth}
+
+body{
+  font-family:var(--font-body);
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+  cursor:none;
+}
+
+/* ── CUSTOM CURSOR ── */
+#cursor{
+  position:fixed;width:12px;height:12px;
+  border:1.5px solid var(--cyan);
+  border-radius:50%;pointer-events:none;
+  transform:translate(-50%,-50%);
+  transition:width .15s,height .15s,border-color .15s;
+  z-index:9999;mix-blend-mode:screen;
+}
+#cursor-trail{
+  position:fixed;width:32px;height:32px;
+  border:1px solid rgba(0,229,255,0.25);
+  border-radius:50%;pointer-events:none;
+  transform:translate(-50%,-50%);
+  transition:left .08s,top .08s,width .2s,height .2s;
+  z-index:9998;
+}
+body:hover #cursor{border-color:var(--cyan)}
+
+/* ── CANVAS BG ── */
+#bg-canvas{
+  position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0.6;
+}
+
+/* ── SCANLINES ── */
+.scanlines{
+  position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(
+    0deg,
+    transparent,transparent 2px,
+    rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px
+  );
+}
+
+/* ── HEADER ── */
+header{
+  position:sticky;top:0;z-index:100;
+  background:rgba(2,6,8,0.85);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+  padding:0 2rem;
+}
+.header-inner{
+  max-width:1200px;margin:0 auto;
+  height:64px;display:flex;align-items:center;justify-content:space-between;
+}
+.logo{
+  font-family:var(--font-display);font-size:18px;
+  color:var(--cyan);text-decoration:none;
+  letter-spacing:0.15em;
+  text-shadow:0 0 20px var(--cyan-glow),0 0 40px rgba(0,229,255,0.2);
+  position:relative;
+}
+.logo::after{
+  content:'v2.4.1';font-size:9px;
+  position:absolute;top:2px;right:-40px;
+  color:var(--text-muted);letter-spacing:0.08em;
+}
+nav{display:flex;gap:2px}
+nav a{
+  font-family:var(--font-display);font-size:10px;
+  color:var(--text-muted);text-decoration:none;
+  padding:8px 14px;
+  letter-spacing:0.12em;
+  border:1px solid transparent;
+  border-radius:2px;
+  transition:all .2s;
+  position:relative;overflow:hidden;
+}
+nav a::before{
+  content:'';position:absolute;inset:0;
+  background:var(--cyan-dim);opacity:0;transition:opacity .2s;
+}
+nav a:hover{color:var(--cyan);border-color:var(--border2);}
+nav a:hover::before{opacity:1}
+nav a.active{
+  color:var(--cyan);
+  border-color:var(--cyan);
+  background:var(--cyan-dim);
+  text-shadow:0 0 10px var(--cyan-glow);
+}
+
+/* ── HERO ── */
+.hero{
+  max-width:1200px;margin:0 auto;
+  padding:5rem 2rem 3rem;
+  position:relative;z-index:2;
+}
+.hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center}
+.hero-eyebrow{
+  font-family:var(--font-display);font-size:10px;
+  letter-spacing:0.3em;color:var(--cyan);
+  text-transform:uppercase;margin-bottom:1.5rem;
+  animation:fadeSlideUp .6s ease both;
+}
+.hero-eyebrow::before{content:'// '}
+.hero h1{
+  font-family:var(--font-display);
+  font-size:clamp(36px,5vw,68px);
+  font-weight:900;
+  line-height:1;
+  letter-spacing:-0.02em;
+  animation:fadeSlideUp .6s .1s ease both;
+}
+.hero h1 .line2{
+  display:block;
+  background:linear-gradient(90deg,var(--cyan),var(--green));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+  filter:drop-shadow(0 0 20px var(--cyan-glow));
+}
+.hero-sub{
+  font-size:16px;color:var(--text-muted);margin-top:1.5rem;
+  line-height:1.7;max-width:420px;
+  animation:fadeSlideUp .6s .2s ease both;
+}
+.hero-stats{
+  display:flex;gap:2.5rem;margin-top:2.5rem;
+  animation:fadeSlideUp .6s .3s ease both;
+}
+.stat-num{
+  font-family:var(--font-display);font-size:28px;
+  color:var(--cyan);
+  text-shadow:0 0 20px var(--cyan-glow);
+}
+.stat-lbl{font-size:11px;color:var(--text-muted);margin-top:3px;letter-spacing:0.05em}
+
+/* ── MODULE CARDS ── */
+.module-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:12px;
+  animation:fadeSlideUp .6s .2s ease both;
+}
+.mod-card{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px;padding:1.25rem;
+  cursor:pointer;text-decoration:none;
+  transition:all .25s;
+  position:relative;overflow:hidden;
+  display:block;
+}
+.mod-card::before{
+  content:'';position:absolute;
+  top:0;left:-100%;width:100%;height:1px;
+  background:linear-gradient(90deg,transparent,var(--cyan),transparent);
+  transition:left .4s;
+}
+.mod-card:hover{
+  border-color:var(--cyan);
+  background:var(--panel2);
+  transform:translateY(-2px);
+  box-shadow:0 8px 32px rgba(0,229,255,0.1),inset 0 0 32px rgba(0,229,255,0.02);
+}
+.mod-card:hover::before{left:100%}
+.mod-icon{font-size:22px;margin-bottom:.75rem}
+.mod-title{font-family:var(--font-display);font-size:11px;letter-spacing:0.12em;color:var(--cyan);margin-bottom:4px}
+.mod-desc{font-size:12px;color:var(--text-muted)}
+
+/* ── MAIN ── */
+.main{max-width:1200px;margin:0 auto;padding:0 2rem 6rem;position:relative;z-index:2}
+
+/* ── SECTION ── */
+.section{padding-top:5rem}
+.section-head{
+  display:flex;align-items:center;gap:1.5rem;
+  margin-bottom:2rem;padding-bottom:1rem;
+  border-bottom:1px solid var(--border);
+  position:relative;
+}
+.section-head::after{
+  content:'';position:absolute;bottom:-1px;left:0;width:80px;height:1px;
+  background:var(--cyan);
+  box-shadow:0 0 8px var(--cyan);
+}
+.section-head h2{
+  font-family:var(--font-display);font-size:20px;
+  letter-spacing:0.1em;color:var(--text);
+}
+.section-head .tag{
+  font-family:var(--font-display);font-size:9px;
+  letter-spacing:0.2em;
+  border:1px solid var(--border2);
+  color:var(--text-muted);padding:4px 10px;
+  border-radius:2px;
+}
+.section-idx{
+  font-family:var(--font-display);font-size:11px;
+  color:var(--text-muted);margin-left:auto;
+  letter-spacing:0.1em;
+}
+
+/* ── PANEL ── */
+.panel{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px;padding:2rem;
+  position:relative;overflow:hidden;
+}
+.panel::before{
+  content:'';position:absolute;
+  top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--cyan-dim),transparent);
+}
+.panel-corner{
+  position:absolute;width:16px;height:16px;
+  border-color:var(--cyan);border-style:solid;
+  opacity:0.6;
+}
+.panel-corner.tl{top:6px;left:6px;border-width:1px 0 0 1px}
+.panel-corner.tr{top:6px;right:6px;border-width:1px 1px 0 0}
+.panel-corner.bl{bottom:6px;left:6px;border-width:0 0 1px 1px}
+.panel-corner.br{bottom:6px;right:6px;border-width:0 1px 1px 0}
+
+/* ── FORM ── */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+.form-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.25rem}
+.field{display:flex;flex-direction:column;gap:6px;position:relative}
+.field label{
+  font-family:var(--font-display);font-size:9px;
+  letter-spacing:0.2em;color:var(--text-muted);
+  text-transform:uppercase;
+}
+.field input,.field select{
+  padding:10px 14px;
+  border:1px solid var(--border);
+  border-radius:2px;
+  font-size:15px;font-family:var(--font-body);
+  background:rgba(0,0,0,0.4);
+  color:var(--text);outline:none;
+  transition:all .2s;
+  font-weight:500;
+}
+.field input:focus,.field select:focus{
+  border-color:var(--cyan);
+  box-shadow:0 0 0 2px rgba(0,229,255,0.08),0 0 20px rgba(0,229,255,0.05);
+  background:rgba(0,229,255,0.03);
+  color:var(--cyan);
+}
+.field select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%2300e5ff' d='M5 6L0 0h10z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;
+  padding-right:32px;cursor:pointer;-webkit-appearance:none;
+}
+.btn{
+  padding:13px 28px;border:1px solid var(--cyan);
+  border-radius:2px;
+  background:transparent;
+  color:var(--cyan);font-size:12px;font-weight:600;
+  font-family:var(--font-display);letter-spacing:0.2em;
+  cursor:pointer;transition:all .2s;
+  position:relative;overflow:hidden;
+  text-transform:uppercase;
+}
+.btn::before{
+  content:'';position:absolute;inset:0;
+  background:var(--cyan);opacity:0;transition:opacity .2s;
+}
+.btn span{position:relative;z-index:1}
+.btn:hover{color:var(--bg);box-shadow:0 0 24px var(--cyan-glow),0 0 48px rgba(0,229,255,0.15);}
+.btn:hover::before{opacity:1}
+.btn:active{transform:scale(0.99)}
+.btn-full{width:100%;margin-top:1.5rem;text-align:center}
+
+/* ── RESULTS ── */
+.results-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:10px;margin-top:2rem;
+}
+.result-chip{
+  background:var(--panel2);
+  border:1px solid var(--border);
+  border-radius:3px;padding:1.25rem;
+  position:relative;overflow:hidden;
+  transition:all .3s;
+  animation:chipIn .4s ease both;
+}
+@keyframes chipIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.result-chip::before{
+  content:'';position:absolute;
+  top:0;left:0;right:0;height:1px;
+  background:var(--border2);
+}
+.result-chip.hi{border-color:var(--cyan);box-shadow:0 0 20px rgba(0,229,255,0.08),inset 0 0 20px rgba(0,229,255,0.03);}
+.result-chip.hi::before{background:var(--cyan);box-shadow:0 0 8px var(--cyan);}
+.result-chip.green-hi{border-color:var(--green);box-shadow:0 0 20px rgba(57,255,143,0.08)}
+.result-chip.green-hi::before{background:var(--green)}
+.result-chip .lbl{
+  font-family:var(--font-display);font-size:9px;
+  letter-spacing:0.18em;color:var(--text-muted);
+  text-transform:uppercase;margin-bottom:8px;
+}
+.result-chip .val{
+  font-family:var(--font-display);font-size:22px;
+  color:var(--text);letter-spacing:-0.01em;line-height:1;
+}
+.result-chip.hi .val{color:var(--cyan);text-shadow:0 0 16px var(--cyan-glow)}
+.result-chip.green-hi .val{color:var(--green);text-shadow:0 0 16px rgba(57,255,143,0.5)}
+
+/* ── TABLE ── */
+.table-wrap{
+  margin-top:2rem;
+  border:1px solid var(--border);
+  border-radius:3px;overflow:hidden;display:none;
+}
+.table-label{
+  padding:12px 16px;
+  font-family:var(--font-display);font-size:9px;letter-spacing:0.2em;
+  color:var(--text-muted);border-bottom:1px solid var(--border);
+  background:var(--panel2);
+}
+.table-scroll{overflow-x:auto;max-height:260px;overflow-y:auto}
+table{width:100%;border-collapse:collapse}
+thead th{
+  background:rgba(0,229,255,0.04);
+  padding:10px 14px;text-align:left;
+  font-family:var(--font-display);font-size:9px;
+  letter-spacing:0.15em;color:var(--cyan);
+  position:sticky;top:0;
+  border-bottom:1px solid var(--border);
+}
+tbody td{
+  padding:10px 14px;font-size:13px;font-weight:500;
+  border-bottom:1px solid rgba(13,42,56,0.5);
+  font-variant-numeric:tabular-nums;color:var(--text);
+  transition:background .15s;
+}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(0,229,255,0.03);color:var(--cyan)}
+
+/* ── CHART WRAP ── */
+.chart-wrap{
+  margin-top:2rem;display:none;
+  background:var(--panel2);border:1px solid var(--border);
+  border-radius:3px;padding:1.5rem;
+}
+.chart-label{
+  font-family:var(--font-display);font-size:9px;
+  letter-spacing:0.2em;color:var(--text-muted);
+  margin-bottom:1rem;text-transform:uppercase;
+}
+
+/* ── IVA BAR ── */
+.iva-visual{
+  display:none;margin-top:2rem;
+  background:var(--panel2);border:1px solid var(--border);
+  border-radius:3px;padding:1.5rem;
+}
+.iva-bar-container{
+  height:16px;border-radius:2px;overflow:hidden;
+  display:flex;background:var(--bg);
+  border:1px solid var(--border);
+}
+.iva-bar-base{background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .5s cubic-bezier(.4,0,.2,1);box-shadow:2px 0 12px var(--cyan-glow)}
+.iva-bar-iva{background:rgba(0,229,255,0.2);transition:width .5s cubic-bezier(.4,0,.2,1)}
+.iva-legend{display:flex;gap:1.5rem;margin-top:1rem;font-size:12px}
+.iva-legend-item{display:flex;align-items:center;gap:6px;color:var(--text-muted)}
+.iva-dot{width:8px;height:8px;border-radius:1px}
+
+/* ── HINT ── */
+.hint{font-size:12px;color:var(--text-muted);margin-top:1rem;line-height:1.6}
+strong{color:var(--cyan)}
+
+/* ── DIVIDER ── */
+.divider{border:none;border-top:1px solid var(--border);margin:2rem 0}
+
+/* ── FOOTER ── */
+footer{
+  border-top:1px solid var(--border);
+  padding:2rem;text-align:center;
+  font-family:var(--font-display);font-size:10px;
+  color:var(--text-muted);letter-spacing:0.1em;
+  position:relative;z-index:2;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeSlideUp{
+  from{opacity:0;transform:translateY(20px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes glitch{
+  0%{clip-path:polygon(0 2%,100% 2%,100% 5%,0 5%);transform:translate(-2px)}
+  20%{clip-path:polygon(0 50%,100% 50%,100% 54%,0 54%);transform:translate(2px)}
+  40%{clip-path:polygon(0 80%,100% 80%,100% 83%,0 83%);transform:translate(-1px)}
+  60%{clip-path:polygon(0 20%,100% 20%,100% 23%,0 23%);transform:translate(1px)}
+  80%,100%{clip-path:none;transform:none}
+}
+@keyframes scanline{
+  from{transform:translateY(-100%)}
+  to{transform:translateY(100vh)}
+}
+@keyframes flicker{
+  0%,100%{opacity:1}2%{opacity:.8}4%{opacity:1}8%{opacity:.9}50%{opacity:1}
+}
+@keyframes pulse-border{
+  0%,100%{box-shadow:0 0 0 0 rgba(0,229,255,0)}
+  50%{box-shadow:0 0 0 4px rgba(0,229,255,0.06)}
+}
+
+.section{animation:fadeSlideUp .5s ease both}
+
+/* ── NUMBER COUNTER ── */
+.counter{display:inline-block}
+
+/* ── RESPONSIVE ── */
+@media(max-width:768px){
+  .hero-grid{grid-template-columns:1fr;gap:2rem}
+  .module-grid{display:none}
+  .main,.hero{padding-left:1.25rem;padding-right:1.25rem}
+  .form-grid,.form-grid-3{grid-template-columns:1fr}
+  nav a{font-size:9px;padding:6px 10px}
+  .logo::after{display:none}
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div class="scanlines"></div>
+<div id="cursor"></div>
+<div id="cursor-trail"></div>
+
+<header>
+  <div class="header-inner">
+    <a class="logo" href="#">NEOFINANCE</a>
+    <nav>
+      <a href="#hipoteca" class="active">HIPOTECA</a>
+      <a href="#iva">IVA</a>
+      <a href="#interes">INVERSIÓN</a>
+      <a href="#tae">TAE/TIN</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-grid">
+    <div class="hero-text">
+      <p class="hero-eyebrow">SISTEMA DE CÁLCULO FINANCIERO</p>
+      <h1>DATOS.<br><span class="line2">PRECISIÓN.</span></h1>
+      <p class="hero-sub">Plataforma avanzada de análisis financiero. Hipotecas, IVA, interés compuesto y conversión de tasas en tiempo real.</p>
+      <div class="hero-stats">
+        <div><div class="stat-num">4</div><div class="stat-lbl">MÓDULOS ACTIVOS</div></div>
+        <div><div class="stat-num">∞</div><div class="stat-lbl">PRECISIÓN DECIMAL</div></div>
+        <div><div class="stat-num">0ms</div><div class="stat-lbl">LATENCIA</div></div>
+      </div>
+    </div>
+    <div class="module-grid">
+      <a class="mod-card" href="#hipoteca">
+        <div class="mod-icon">🏠</div>
+        <div class="mod-title">HIPOTECA</div>
+        <div class="mod-desc">Cuota mensual y tabla de amortización completa</div>
+      </a>
+      <a class="mod-card" href="#iva">
+        <div class="mod-icon">🧾</div>
+        <div class="mod-title">IVA</div>
+        <div class="mod-desc">Base imponible, cuota y total con IVA</div>
+      </a>
+      <a class="mod-card" href="#interes">
+        <div class="mod-icon">📈</div>
+        <div class="mod-title">INTERÉS</div>
+        <div class="mod-desc">Proyección de inversión con capitalización</div>
+      </a>
+      <a class="mod-card" href="#tae">
+        <div class="mod-icon">⚡</div>
+        <div class="mod-title">TAE / TIN</div>
+        <div class="mod-desc">Conversión entre tasas nominales y efectivas</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<main class="main">
+
+  <!-- ═══ HIPOTECA ═══ -->
+  <section class="section" id="hipoteca">
+    <div class="section-head">
+      <h2>HIPOTECA</h2>
+      <span class="tag">MÓDULO 01</span>
+      <span class="section-idx">PRÉSTAMO / AMORTIZACIÓN</span>
+    </div>
+    <div class="panel">
+      <div class="panel-corner tl"></div><div class="panel-corner tr"></div>
+      <div class="panel-corner bl"></div><div class="panel-corner br"></div>
+      <div class="form-grid">
+        <div class="field"><label>Precio del inmueble (€)</label><input type="number" id="h-precio" value="250000"></div>
+        <div class="field"><label>Entrada (%)</label><input type="number" id="h-entrada" value="20"></div>
+        <div class="field"><label>Tipo de interés anual (%)</label><input type="number" id="h-tipo" value="3.5" step="0.01"></div>
+        <div class="field"><label>Plazo (años)</label><input type="number" id="h-plazo" value="30"></div>
+      </div>
+      <div class="field" style="margin-top:1.25rem">
+        <label>Método de amortización</label>
+        <select id="h-modalidad">
+          <option value="fija">Cuota fija — Método francés</option>
+          <option value="capital">Capital constante</option>
+        </select>
+      </div>
+      <button class="btn btn-full" onclick="calcHipoteca()"><span>▶ CALCULAR HIPOTECA</span></button>
+      <div class="results-grid" id="h-results" style="display:none"></div>
+      <div class="table-wrap" id="h-table-wrap">
+        <div class="table-label">// TABLA DE AMORTIZACIÓN — PRIMERAS 12 CUOTAS</div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>#</th><th>CUOTA TOTAL</th><th>CAPITAL</th><th>INTERESES</th><th>SALDO PENDIENTE</th></tr></thead>
+            <tbody id="h-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ IVA ═══ -->
+  <section class="section" id="iva">
+    <div class="section-head">
+      <h2>IVA</h2>
+      <span class="tag">MÓDULO 02</span>
+      <span class="section-idx">IMPUESTO SOBRE EL VALOR AÑADIDO</span>
+    </div>
+    <div class="panel">
+      <div class="panel-corner tl"></div><div class="panel-corner tr"></div>
+      <div class="panel-corner bl"></div><div class="panel-corner br"></div>
+      <div class="form-grid-3">
+        <div class="field"><label>Importe (€)</label><input type="number" id="iva-importe" value="1000"></div>
+        <div class="field">
+          <label>Tipo de IVA</label>
+          <select id="iva-tipo">
+            <option value="21">General — 21%</option>
+            <option value="10">Reducido — 10%</option>
+            <option value="4">Superreducido — 4%</option>
+            <option value="0">Exento — 0%</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>El importe es…</label>
+          <select id="iva-modo">
+            <option value="sin">Sin IVA (base imponible)</option>
+            <option value="con">Con IVA incluido</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-full" onclick="calcIVA()"><span>▶ CALCULAR IVA</span></button>
+      <div class="results-grid" id="iva-results" style="display:none"></div>
+      <div class="iva-visual" id="iva-visual">
+        <div class="chart-label">// DISTRIBUCIÓN DEL IMPORTE</div>
+        <div class="iva-bar-container">
+          <div class="iva-bar-base" id="iva-bar-base" style="width:80%"></div>
+          <div class="iva-bar-iva" id="iva-bar-iva" style="width:20%"></div>
+        </div>
+        <div class="iva-legend">
+          <div class="iva-legend-item"><div class="iva-dot" style="background:var(--cyan)"></div>Base imponible</div>
+          <div class="iva-legend-item"><div class="iva-dot" style="background:rgba(0,229,255,0.3)"></div>Cuota IVA</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ INTERÉS COMPUESTO ═══ -->
+  <section class="section" id="interes">
+    <div class="section-head">
+      <h2>INTERÉS COMPUESTO</h2>
+      <span class="tag">MÓDULO 03</span>
+      <span class="section-idx">PROYECCIÓN DE INVERSIÓN</span>
+    </div>
+    <div class="panel">
+      <div class="panel-corner tl"></div><div class="panel-corner tr"></div>
+      <div class="panel-corner bl"></div><div class="panel-corner br"></div>
+      <div class="form-grid">
+        <div class="field"><label>Capital inicial (€)</label><input type="number" id="ic-capital" value="10000"></div>
+        <div class="field"><label>Aportación mensual (€)</label><input type="number" id="ic-aport" value="200"></div>
+        <div class="field"><label>Rentabilidad anual (%)</label><input type="number" id="ic-interes" value="7" step="0.1"></div>
+        <div class="field"><label>Horizonte temporal (años)</label><input type="number" id="ic-anios" value="20"></div>
+      </div>
+      <button class="btn btn-full" onclick="calcInteres()"><span>▶ PROYECTAR INVERSIÓN</span></button>
+      <div class="results-grid" id="ic-results" style="display:none"></div>
+      <div class="chart-wrap" id="ic-chart-wrap">
+        <div class="chart-label">// CRECIMIENTO DE CAPITAL — APORTADO VS TOTAL</div>
+        <canvas id="ic-chart" height="220"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ TAE / TIN ═══ -->
+  <section class="section" id="tae">
+    <div class="section-head">
+      <h2>TAE / TIN</h2>
+      <span class="tag">MÓDULO 04</span>
+      <span class="section-idx">CONVERSIÓN DE TASAS DE INTERÉS</span>
+    </div>
+    <div class="panel">
+      <div class="panel-corner tl"></div><div class="panel-corner tr"></div>
+      <div class="panel-corner bl"></div><div class="panel-corner br"></div>
+      <div class="form-grid-3">
+        <div class="field"><label>Valor a convertir (%)</label><input type="number" id="tae-valor" value="5" step="0.01"></div>
+        <div class="field">
+          <label>Dirección</label>
+          <select id="tae-modo">
+            <option value="tin">TIN → TAE</option>
+            <option value="tae">TAE → TIN</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Frecuencia de capitalización</label>
+          <select id="tae-cap">
+            <option value="12">Mensual (12×/año)</option>
+            <option value="4">Trimestral (4×/año)</option>
+            <option value="2">Semestral (2×/año)</option>
+            <option value="1">Anual (1×/año)</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-full" onclick="calcTAE()"><span>▶ CONVERTIR TASA</span></button>
+      <div class="results-grid" id="tae-results" style="display:none"></div>
+      <p class="hint" style="margin-top:1.5rem">
+        <strong>TIN</strong> — Tipo de Interés Nominal: tasa declarada sin considerar la frecuencia de capitalización.<br>
+        <strong>TAE</strong> — Tasa Anual Equivalente: refleja el coste o rendimiento real anual incluyendo capitalización y comisiones.
+      </p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  NEOFINANCE SYSTEM v2.4.1 &nbsp;·&nbsp; © 2025 &nbsp;·&nbsp; RESULTADOS ORIENTATIVOS — NO CONSTITUYEN ASESORAMIENTO FINANCIERO
+</footer>
+
+<script>
+// ── CUSTOM CURSOR ──
+const cursor = document.getElementById('cursor');
+const trail  = document.getElementById('cursor-trail');
+let mx=0,my=0,tx=0,ty=0;
+document.addEventListener('mousemove',e=>{
+  mx=e.clientX;my=e.clientY;
+  cursor.style.left=mx+'px';cursor.style.top=my+'px';
+});
+function animTrail(){
+  tx+=(mx-tx)*0.12;ty+=(my-ty)*0.12;
+  trail.style.left=tx+'px';trail.style.top=ty+'px';
+  requestAnimationFrame(animTrail);
+}
+animTrail();
+document.querySelectorAll('a,button,input,select').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{cursor.style.width='20px';cursor.style.height='20px';cursor.style.borderColor='var(--green)'});
+  el.addEventListener('mouseleave',()=>{cursor.style.width='12px';cursor.style.height='12px';cursor.style.borderColor='var(--cyan)'});
+});
+
+// ── BG CANVAS ── (animated grid + particles)
+const canvas=document.getElementById('bg-canvas');
+const ctx=canvas.getContext('2d');
+let W,H,particles=[];
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight}
+resize();window.addEventListener('resize',resize);
+
+function initParticles(){
+  particles=[];
+  for(let i=0;i<60;i++) particles.push({
+    x:Math.random()*W,y:Math.random()*H,
+    vx:(Math.random()-.5)*0.3,vy:(Math.random()-.5)*0.3,
+    r:Math.random()*1.5+0.5,a:Math.random()
+  });
+}
+initParticles();
+window.addEventListener('resize',initParticles);
+
+function drawBG(){
+  ctx.clearRect(0,0,W,H);
+  // Grid
+  ctx.strokeStyle='rgba(0,229,255,0.04)';ctx.lineWidth=1;
+  const gs=60;
+  for(let x=0;x<W;x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+  for(let y=0;y<H;y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+  // Particles & connections
+  particles.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0||p.x>W)p.vx*=-1;
+    if(p.y<0||p.y>H)p.vy*=-1;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,229,255,${p.a*0.5})`;ctx.fill();
+  });
+  particles.forEach((a,i)=>{
+    for(let j=i+1;j<particles.length;j++){
+      const b=particles[j];
+      const d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(d<120){
+        ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+        ctx.strokeStyle=`rgba(0,229,255,${(1-d/120)*0.08})`;
+        ctx.lineWidth=1;ctx.stroke();
+      }
+    }
+  });
+  requestAnimationFrame(drawBG);
+}
+drawBG();
+
+// ── NAV ACTIVE ──
+const navLinks=document.querySelectorAll('nav a');
+window.addEventListener('scroll',()=>{
+  let cur='';
+  ['hipoteca','iva','interes','tae'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el&&window.scrollY>=el.offsetTop-120)cur=id;
+  });
+  navLinks.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+cur));
+});
+
+// ── UTILS ──
+function fmt(n,dec=2){
+  return new Intl.NumberFormat('es-ES',{minimumFractionDigits:dec,maximumFractionDigits:dec}).format(n);
+}
+
+function animateCounter(el,target,dec=2,suffix=''){
+  let start=null,from=0;
+  const dur=600;
+  function step(ts){
+    if(!start)start=ts;
+    const p=Math.min((ts-start)/dur,1);
+    const ease=1-Math.pow(1-p,3);
+    const cur=from+(target-from)*ease;
+    el.textContent=fmt(cur,dec)+suffix;
+    if(p<1)requestAnimationFrame(step);
+    else el.textContent=fmt(target,dec)+suffix;
+  }
+  requestAnimationFrame(step);
+}
+
+function setResults(id,cards){
+  const el=document.getElementById(id);
+  el.style.display='grid';
+  el.innerHTML=cards.map((c,i)=>`
+    <div class="result-chip${c.accent?' hi':c.green?' green-hi':''}" style="animation-delay:${i*0.07}s">
+      <div class="lbl">${c.label}</div>
+      <div class="val" data-val="${c.raw||0}" data-dec="${c.dec||2}" data-suffix="${c.suffix||''}">${c.value}</div>
+    </div>`).join('');
+  // Animate counters
+  el.querySelectorAll('.val[data-val]').forEach(v=>{
+    const raw=parseFloat(v.dataset.val);
+    if(!isNaN(raw)) animateCounter(v,raw,+v.dataset.dec,v.dataset.suffix);
+  });
+}
+
+/* ── HIPOTECA ── */
+function calcHipoteca(){
+  const precio=+document.getElementById('h-precio').value;
+  const entrada=+document.getElementById('h-entrada').value;
+  const tipo=+document.getElementById('h-tipo').value;
+  const plazo=+document.getElementById('h-plazo').value;
+  const modalidad=document.getElementById('h-modalidad').value;
+  const capital=precio*(1-entrada/100);
+  const r=tipo/100/12;
+  const n=plazo*12;
+  let cuotaMensual,totalPagado,totalIntereses;
+  if(modalidad==='fija'){
+    cuotaMensual=capital*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1);
+    totalPagado=cuotaMensual*n;
+    totalIntereses=totalPagado-capital;
+  }else{
+    const am=capital/n;
+    totalIntereses=0;
+    for(let i=1;i<=n;i++)totalIntereses+=(capital-am*(i-1))*r;
+    totalPagado=capital+totalIntereses;
+    cuotaMensual=am+capital*r;
+  }
+  setResults('h-results',[
+    {label:'CAPITAL FINANCIADO',value:fmt(capital)+' €',raw:capital,dec:2,suffix:' €'},
+    {label:'CUOTA MENSUAL',value:fmt(cuotaMensual)+' €',raw:cuotaMensual,dec:2,suffix:' €',accent:true},
+    {label:'TOTAL INTERESES',value:fmt(totalIntereses)+' €',raw:totalIntereses,dec:2,suffix:' €'},
+    {label:'TOTAL A PAGAR',value:fmt(totalPagado)+' €',raw:totalPagado,dec:2,suffix:' €',green:true},
+  ]);
+  const tbody=document.getElementById('h-tbody');tbody.innerHTML='';
+  let saldo=capital;
+  for(let i=1;i<=Math.min(12,n);i++){
+    const intMes=saldo*r;
+    let capMes,cuota;
+    if(modalidad==='fija'){cuota=cuotaMensual;capMes=cuota-intMes;}
+    else{capMes=capital/n;cuota=capMes+intMes;}
+    saldo-=capMes;
+    tbody.innerHTML+=`<tr><td>${i}</td><td><strong>${fmt(cuota)} €</strong></td><td>${fmt(capMes)} €</td><td>${fmt(intMes)} €</td><td>${fmt(Math.max(0,saldo))} €</td></tr>`;
+  }
+  const tw=document.getElementById('h-table-wrap');
+  tw.style.display='block';
+  tw.style.animation='chipIn .4s ease both';
+}
+
+/* ── IVA ── */
+function calcIVA(){
+  const importe=+document.getElementById('iva-importe').value;
+  const tipo=+document.getElementById('iva-tipo').value;
+  const modo=document.getElementById('iva-modo').value;
+  let base,cuota,total;
+  if(modo==='sin'){base=importe;cuota=base*tipo/100;total=base+cuota;}
+  else{total=importe;base=importe/(1+tipo/100);cuota=total-base;}
+  setResults('iva-results',[
+    {label:'BASE IMPONIBLE',value:fmt(base)+' €',raw:base,dec:2,suffix:' €'},
+    {label:`CUOTA IVA (${tipo}%)`,value:fmt(cuota)+' €',raw:cuota,dec:2,suffix:' €',accent:true},
+    {label:'TOTAL CON IVA',value:fmt(total)+' €',raw:total,dec:2,suffix:' €',green:true},
+  ]);
+  const pct=total>0?(base/total)*100:80;
+  document.getElementById('iva-bar-base').style.width=pct+'%';
+  document.getElementById('iva-bar-iva').style.width=(100-pct)+'%';
+  const vis=document.getElementById('iva-visual');
+  vis.style.display='block';vis.style.animation='chipIn .4s ease both';
+}
+
+/* ── INTERÉS COMPUESTO ── */
+let icChart=null;
+function calcInteres(){
+  const capital=+document.getElementById('ic-capital').value;
+  const aport=+document.getElementById('ic-aport').value;
+  const interes=+document.getElementById('ic-interes').value;
+  const anios=+document.getElementById('ic-anios').value;
+  const r=interes/100/12;const n=anios*12;
+  let saldo=capital,totalAportado=capital;
+  const labels=[],saldoArr=[],aportArr=[];
+  for(let i=1;i<=n;i++){
+    saldo=saldo*(1+r)+aport;totalAportado+=aport;
+    if(i%12===0){labels.push('Año '+(i/12));saldoArr.push(Math.round(saldo));aportArr.push(Math.round(totalAportado));}
+  }
+  const intereses=saldo-totalAportado;
+  setResults('ic-results',[
+    {label:'TOTAL APORTADO',value:fmt(totalAportado,0)+' €',raw:totalAportado,dec:0,suffix:' €'},
+    {label:'INTERESES GENERADOS',value:fmt(intereses,0)+' €',raw:intereses,dec:0,suffix:' €',accent:true},
+    {label:'CAPITAL FINAL',value:fmt(saldo,0)+' €',raw:saldo,dec:0,suffix:' €',green:true},
+    {label:'MULTIPLICADOR',value:'x'+fmt(saldo/capital,1),raw:saldo/capital,dec:1,suffix:'×'},
+  ]);
+  const cw=document.getElementById('ic-chart-wrap');
+  cw.style.display='block';cw.style.animation='chipIn .4s ease both';
+  const cv=document.getElementById('ic-chart').getContext('2d');
+  if(icChart)icChart.destroy();
+  icChart=new Chart(cv,{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Aportado',data:aportArr,backgroundColor:'rgba(0,229,255,0.1)',borderColor:'rgba(0,229,255,0.3)',borderWidth:1,borderRadius:2},
+      {label:'Capital total',data:saldoArr,backgroundColor:'rgba(0,229,255,0.4)',borderColor:'rgba(0,229,255,0.8)',borderWidth:1,borderRadius:2}
+    ]},
+    options:{
+      responsive:true,animation:{duration:800,easing:'easeOutQuart'},
+      plugins:{
+        legend:{labels:{color:'rgba(0,229,255,0.6)',boxWidth:10,font:{size:11,family:'Rajdhani'}}},
+        tooltip:{callbacks:{label:c=>' '+new Intl.NumberFormat('es-ES').format(c.raw)+' €'},backgroundColor:'rgba(4,12,16,0.95)',borderColor:'rgba(0,229,255,0.3)',borderWidth:1,titleFont:{family:'Orbitron'},bodyFont:{family:'Rajdhani',size:13}}
+      },
+      scales:{
+        x:{ticks:{color:'rgba(0,229,255,0.4)',font:{size:11,family:'Rajdhani'}},grid:{color:'rgba(0,229,255,0.05)'},border:{display:false}},
+        y:{ticks:{color:'rgba(0,229,255,0.4)',font:{size:11},callback:v=>v>=1e6?(v/1e6).toFixed(1)+'M€':(v/1000).toFixed(0)+'k€'},grid:{color:'rgba(0,229,255,0.05)'},border:{display:false}}
+      }
+    }
+  });
+}
+
+/* ── TAE / TIN ── */
+function calcTAE(){
+  const valor=+document.getElementById('tae-valor').value;
+  const modo=document.getElementById('tae-modo').value;
+  const cap=+document.getElementById('tae-cap').value;
+  const capLabel={12:'MENSUAL',4:'TRIMESTRAL',2:'SEMESTRAL',1:'ANUAL'}[cap];
+  let resultado,labelIn,labelOut;
+  if(modo==='tin'){resultado=(Math.pow(1+valor/100/cap,cap)-1)*100;labelIn='TIN INTRODUCIDO';labelOut=`TAE (CAP. ${capLabel})`;}
+  else{resultado=(Math.pow(1+valor/100,1/cap)-1)*cap*100;labelIn='TAE INTRODUCIDA';labelOut=`TIN (CAP. ${capLabel})`;}
+  const diff=resultado-valor;
+  setResults('tae-results',[
+    {label:labelIn,value:fmt(valor,3)+'%',raw:valor,dec:3,suffix:'%'},
+    {label:labelOut,value:fmt(resultado,3)+'%',raw:resultado,dec:3,suffix:'%',accent:true},
+    {label:'DIFERENCIA',value:(diff>=0?'+':'')+fmt(diff,3)+'%',raw:Math.abs(diff),dec:3,suffix:'%'},
+  ]);
+}
+
+// ── SCROLL-TRIGGERED REVEAL ──
+const observer=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){e.target.style.animationPlayState='running';}
+  });
+},{threshold:0.1});
+document.querySelectorAll('.section').forEach(s=>{
+  s.style.animationPlayState='paused';observer.observe(s);
+});
+</script>
+</body>
+</html>
